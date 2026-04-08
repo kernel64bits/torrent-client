@@ -1,0 +1,11 @@
+.DS_Store
+
+# Sensitive — never commit
+.env
+
+# Runtime data (except the seeded config)
+config/*
+!config/qBittorrent/
+config/qBittorrent/*
+!config/qBittorrent/qBittorrent.conf
+downloads/
