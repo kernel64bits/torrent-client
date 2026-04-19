@@ -9,3 +9,4 @@ config/*
 config/qBittorrent/*
 !config/qBittorrent/qBittorrent.conf
 downloads/
+qnap/.*.swp
