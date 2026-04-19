@@ -31,4 +31,4 @@ WIREGUARD_PRIVATE_KEY=$(echo "$RESPONSE" | python3 -c \
 
 export WIREGUARD_PRIVATE_KEY
 
-exec docker compose "$@"
+exec docker compose -f "$(dirname "$0")/docker-compose.yml" "$@"

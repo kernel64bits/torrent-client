@@ -1,75 +1,109 @@
 # torrent-client
 
-Dockerized torrent client (qBittorrent) routed through NordVPN via WireGuard. All torrent traffic goes through the VPN — if the VPN drops, the kill switch cuts internet access entirely.
+qBittorrent routed through NordVPN via WireGuard. Kill switch enforced — if the VPN drops, all torrent traffic is cut.
 
-## Features
+## macOS
 
-- **qBittorrent** with a web UI accessible at `http://localhost:8080`
-- **NordVPN via WireGuard** (faster than OpenVPN)
-- **Kill switch** — torrent container has no direct internet access, only through the VPN gateway
-- **macOS Keychain** — credentials are never stored on disk or committed
-- **ARM64 compatible** — works on Apple Silicon (M1/M2/M3/M4/M5)
-
-## Requirements
+### Requirements
 
 - [Docker Desktop for Mac](https://www.docker.com/products/docker-desktop/)
 - A NordVPN account
 
-## Setup
+### Setup
 
-**1. Store your NordVPN access token in Keychain**
+**1. Store your NordVPN access token in Keychain** (one-time)
 
 Get your token at: nordvpn.com → Account → Services → NordVPN → Access token
 
 ```bash
-./keychain-setup.sh
+./macos/keychain-setup.sh
 ```
 
 **2. Start**
 
 ```bash
-./run.sh up -d
+./macos/run.sh up -d
 ```
 
 The WireGuard private key is fetched from the NordVPN API at startup — nothing sensitive touches disk.
 
-## Usage
+### Usage
 
 ```bash
-./run.sh up -d        # start in background
-./run.sh down         # stop
-./run.sh logs -f      # follow logs (both containers)
-./run.sh logs gluetun # VPN logs only
+./macos/run.sh up -d        # start in background
+./macos/run.sh down         # stop
+./macos/run.sh logs -f      # follow logs
+./macos/run.sh logs gluetun # VPN logs only
 ```
 
-Open the web UI at **http://localhost:8080**. Downloads land in `./downloads/`.
+Web UI: **http://localhost:8080**. Downloads land in `~/Downloads/torrent`.
 
-## Verify the VPN
-
-Check the IP seen by the torrent container:
+### Verify VPN
 
 ```bash
 docker exec qbittorrent curl -s https://ipinfo.io
 ```
 
-It should return a NordVPN server IP, not your home IP.
+Should return a NordVPN server IP in the Netherlands, not your home IP.
 
-**Test the kill switch:**
+---
+
+## QNAP (Container Station)
+
+### Requirements
+
+- Container Station installed on QUTS Hero
+- A NordVPN account
+
+### Setup
+
+**1. Get your WireGuard private key** (run on your Mac)
 
 ```bash
-./run.sh stop gluetun
-docker exec qbittorrent curl -s --max-time 5 https://ipinfo.io  # should fail
-./run.sh start gluetun
+curl -sf "https://api.nordvpn.com/v1/users/services/credentials" \
+  -u "token:$(security find-generic-password -s torrent-client-nordvpn -a access-token -w)" \
+  | python3 -c "import sys,json; print(json.load(sys.stdin)['nordlynx_private_key'])"
 ```
+
+**2. Paste the key into `qnap/docker-compose.yml`** — replace `paste_your_key_here` with the output above.
+
+**3. Create the app in Container Station**
+
+Applications → Create → paste the contents of `qnap/docker-compose.yml`.
+
+**4. Upload the qBittorrent config** via File Station
+
+- Stop the app in Container Station
+- In File Station, navigate to `/share/Container/qbittorrent-config/qBittorrent/`
+- Upload `qnap/qBittorrent.conf`, replacing the existing file
+- Start the app
+
+**5. Set a password**
+
+Open `http://nas-ip:8081` → Tools → Options → Web UI → Authentication.
+
+### Verify VPN
+
+In Container Station, open a terminal in the qbittorrent container and run:
+
+```bash
+curl https://ipinfo.io
+```
+
+Should return a NordVPN server IP in the Netherlands, not your home IP.
+
+---
 
 ## File structure
 
 ```
-.
-├── docker-compose.yml               # gluetun (VPN) + qbittorrent
-├── run.sh                           # wrapper: reads token from Keychain, runs docker compose
-├── keychain-setup.sh                # one-time: stores NordVPN token in Keychain
-├── .env.example                     # documents what credentials are needed
-├── config/qBittorrent/              # qBittorrent config (persisted, gitignored except qBittorrent.conf)
-└── downloads/                       # downloaded files (gitignored)
+macos/
+├── docker-compose.yml            # gluetun (VPN) + qbittorrent
+├── run.sh                        # reads token from Keychain, starts docker compose
+├── keychain-setup.sh             # one-time: stores NordVPN token in Keychain
+└── config/qBittorrent/           # qBittorrent config (persisted)
+
+qnap/
+├── docker-compose.yml            # gluetun (VPN) + qbittorrent for Container Station
+└── qBittorrent.conf              # template to upload via File Station on first setup
 ```
